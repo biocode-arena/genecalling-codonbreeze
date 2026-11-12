@@ -22,15 +22,12 @@ Rank 17 of 20 in the genecalling Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How CodonBreeze works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-The program reads FASTA contigs and retains standard stops below 20 kb.
-Larger inputs can release TAG, or TGA from at least 250 kb, based on their frequencies within long permissive ORFs.
-It chooses one start per stop using initiator preferences, upstream motif matches and length terms, allowing partial starts at contig edges.
-Long seed ORFs train three phase-specific hexamer tables against background counts from both strands.
-Large inputs can receive separate models for GC-sorted contig groups.
-Candidate scores combine mean hexamer log odds with start, length and partial-start adjustments.
-Inputs below 15 kb use interval scheduling; larger inputs use score-ranked overlap filtering with coverage-dependent thresholds.
-GFF3 rows include coordinates, strand, score and the selected stop table.
-Ambiguous bases are excluded from hexamer counts but do not split candidate ORFs, so predictions can span ambiguous sequence.
+- Retains standard stops below 20 kb of input, but can omit TAG as a stop for larger inputs, or TGA from at least 250 kb
+- Chooses one start per stop using initiator preferences, upstream motifs and length, allowing contig-edge partial starts
+- Allows ORFs to span ambiguous sequence while excluding ambiguous bases from hexamer counts
+- Trains three phase-specific hexamer tables on long seed ORFs against background counts from both strands
+- Uses interval scheduling for inputs <15 kb, otherwise score-ranked overlap filtering with coverage-dependent thresholds
+- Writes GFF3 rows with coordinates, strand, score and the selected stop table
 
 ## Design compared with established tools
 

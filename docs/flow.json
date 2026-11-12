@@ -31,7 +31,7 @@
     {
       "id": "stops",
       "title": "Infer stop codons",
-      "detail": "Read FASTA; keep TAA; test TGA/TAG release using ≥300 nt segments; keep all three stops below 20 kb.",
+      "detail": "Read FASTA; keep TAA; test TGA/TAG as sense codons using ≥300 nt segments; keep all three stops below 20 kb.",
       "methods": [],
       "condition": null,
       "drops": null,
@@ -474,7 +474,7 @@
     {
       "id": "score",
       "title": "Combine candidate scores",
-      "detail": "For length L in nt, add 0.055×start and 0.045×ln(max(1,L/120)); penalise L<150 and 5′ partials (0.18).",
+      "detail": "For length L in nt, add 0.055×start score and 0.045×ln(max(1,L/120)); penalise L<150 and 5′ partials (0.18).",
       "methods": [
         "coding_model/orf_length_statistics/orf_length_distribution"
       ],

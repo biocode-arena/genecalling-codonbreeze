@@ -21,8 +21,8 @@
 <g data-stage="stops">
 <rect x="16" y="136" width="448" height="68" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
 <text x="28" y="157.04" font-size="14" fill="#202c3a" font-weight="600">Infer stop codons</text>
-<text x="28" y="177.32" font-size="12" fill="#56657a">Read FASTA; keep TAA; test TGA/TAG release using ≥300 nt</text>
-<text x="28" y="192.32" font-size="12" fill="#56657a">segments; keep all three stops below 20 kb.</text>
+<text x="28" y="177.32" font-size="12" fill="#56657a">Read FASTA; keep TAA; test TGA/TAG as sense codons using</text>
+<text x="28" y="192.32" font-size="12" fill="#56657a">≥300 nt segments; keep all three stops below 20 kb.</text>
 </g>
 <g data-stage="scan">
 <rect x="16" y="228" width="448" height="107" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
@@ -86,8 +86,8 @@
 <rect x="16" y="1147" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
 <text x="28" y="1166.96" font-size="11" fill="#56657a" font-weight="600">Coding model</text>
 <text x="28" y="1189.04" font-size="14" fill="#202c3a" font-weight="600">Combine candidate scores</text>
-<text x="28" y="1209.32" font-size="12" fill="#56657a">For length L in nt, add 0.055×start and 0.045×ln(max(1,L/120));</text>
-<text x="28" y="1224.32" font-size="12" fill="#56657a">penalise L&lt;150 and 5′ partials (0.18).</text>
+<text x="28" y="1209.32" font-size="12" fill="#56657a">For length L in nt, add 0.055×start score and</text>
+<text x="28" y="1224.32" font-size="12" fill="#56657a">0.045×ln(max(1,L/120)); penalise L&lt;150 and 5′ partials (0.18).</text>
 </g>
 <g data-stage="interval">
 <rect x="16" y="1260" width="448" height="107" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
