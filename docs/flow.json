@@ -1,0 +1,706 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "CodonBreeze",
+  "category": "genecalling",
+  "source": {
+    "files": [
+      "codonbreeze.py",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-12"
+  },
+  "inputs": [
+    {
+      "id": "genome",
+      "label": "Genome contigs",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "genes",
+      "label": "Predicted CDS",
+      "format": "GFF3"
+    }
+  ],
+  "stages": [
+    {
+      "id": "stops",
+      "title": "Infer stop codons",
+      "detail": "Read FASTA; keep TAA; test TGA/TAG release using ≥300 nt segments; keep all three stops below 20 kb.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "genome"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            12,
+            12
+          ],
+          "snippet": "exec python3 \"$here/codonbreeze.py\" \"$@\""
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            84,
+            91
+          ],
+          "snippet": "with path.open(encoding=\"utf-8\") as handle:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            431,
+            445
+          ],
+          "snippet": "if pos - seg_start >= min_seg:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            448,
+            463
+          ],
+          "snippet": "if total < 20_000:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            454,
+            460
+          ],
+          "snippet": "and tga_rate > tag_rate * 1.45"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            461,
+            463
+          ],
+          "snippet": "if tag_count >= 8 and tag_rate >= 0.005 and tag_rate > tga_rate * 1.20:"
+        }
+      ]
+    },
+    {
+      "id": "scan",
+      "title": "Scan six reading frames",
+      "detail": "Collect ATG/GTG/TTG starts in stop-ended segments; minimum length is 60 nt below 100 kb total, else 90 nt.",
+      "methods": [
+        "candidate_generation/orf_enumeration/six_frame_orf_scan"
+      ],
+      "condition": null,
+      "drops": "Stopless 3′ ends",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            144,
+            156
+          ],
+          "snippet": "for strand in (\"+\", \"-\"):"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            148,
+            156
+          ],
+          "snippet": "for frame in range(3):"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            153,
+            178
+          ],
+          "snippet": "if codon in stops:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            197,
+            198
+          ],
+          "snippet": "elif codon in STARTS:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            483,
+            484
+          ],
+          "snippet": "min_nt = 60 if total < 100_000 else 90"
+        }
+      ]
+    },
+    {
+      "id": "starts",
+      "title": "Choose each complete start",
+      "detail": "Sum ATG/GTG/TTG bonuses (1.05/0.45/0), motif and length scores; penalise delay from first start by 0.004/nt.",
+      "methods": [
+        "translation_initiation/start_codon_model/start_codon_type_weights"
+      ],
+      "condition": null,
+      "drops": "Alternative starts",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            109,
+            127
+          ],
+          "snippet": "best = max(best, weight * (0.55 + 0.45 * spacing))"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            130,
+            134
+          ],
+          "snippet": "codon_score = 1.05 if codon == \"ATG\" else 0.45 if codon == \"GTG\" else 0.0"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            130,
+            134
+          ],
+          "snippet": "return codon_score + rbs_score(seq, start) + 0.85 * math.log(max(1.0, length / 90.0))"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            157,
+            176
+          ],
+          "snippet": "- 0.004 * (s - first),"
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "title": "Add partial edge candidates",
+      "detail": "At each oriented frame edge, emit a 5′ partial ORF ≥90 nt through the first stop when no start is usable.",
+      "methods": [
+        "candidate_generation/sequence_edges/partial_genes_at_sequence_edges"
+      ],
+      "condition": "If no valid start",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            179,
+            193
+          ],
+          "snippet": "elif seg_start == frame and stop_exclusive - seg_start >= partial_min_nt:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            483,
+            484
+          ],
+          "snippet": "candidates = enumerate_candidates(contigs, stops, min_nt, 90)"
+        }
+      ]
+    },
+    {
+      "id": "seeds",
+      "title": "Select long training ORFs",
+      "detail": "Minima: 180/300/720 nt at <80/<250/≥250 kb total; ≤60 nt overlap; <12 seeds: top 80 complete ORFs ≥120 nt.",
+      "methods": [
+        "model_training/self_training_on_input/long_orf_training_set"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            210,
+            215
+          ],
+          "snippet": "elif total < 250_000:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            218,
+            226
+          ],
+          "snippet": "(c for c in candidates if not c.partial5 and c.length >= min_len),"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            224,
+            226
+          ],
+          "snippet": "if sum(mask[cand.left - 1 : cand.right]) <= 60:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            227,
+            232
+          ],
+          "snippet": "if len(seeds) < 12:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            227,
+            232
+          ],
+          "snippet": "(c for c in candidates if not c.partial5 and c.length >= 120),"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            254,
+            255
+          ],
+          "snippet": "seeds = choose_seed_orfs(eligible, contigs)"
+        }
+      ]
+    },
+    {
+      "id": "global_model",
+      "title": "Fit the global coding model",
+      "detail": "Count six-mers in three coding phases; smooth with +1 per background word and 200 coding pseudocounts.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            241,
+            245
+          ],
+          "snippet": "for seq in (contig.seq, contig.rc):"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            254,
+            268
+          ],
+          "snippet": "phase = (pos - cand.o_start) % 3"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            283,
+            289
+          ],
+          "snippet": "pseudo_total = 200.0"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            283,
+            289
+          ],
+          "snippet": "coding_prob = (phase_counts[phase][word] + pseudo_total * bg_prob) / denom"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            485,
+            485
+          ],
+          "snippet": "model = train_model(contigs, candidates)"
+        }
+      ]
+    },
+    {
+      "id": "gc_models",
+      "title": "Fit models within GC groups",
+      "detail": "Sort contigs by GC; form up to four groups targeting ¼ of input bases; train groups of at least 300 kb.",
+      "methods": [
+        "model_training/self_training_on_input/cluster_then_retrain"
+      ],
+      "condition": "If ≥12 contigs, ≥1 Mb",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            293,
+            297
+          ],
+          "snippet": "if len(contigs) < 12 or sum(len(c.seq) for c in contigs) < 1_000_000:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            296,
+            304
+          ],
+          "snippet": "ordered = sorted(range(len(contigs)), key=lambda i: contigs[i].gc)"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            297,
+            304
+          ],
+          "snippet": "target = sum(len(c.seq) for c in contigs) / 4"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            304,
+            310
+          ],
+          "snippet": "if current_bp >= target and len(buckets) < 3:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            310,
+            310
+          ],
+          "snippet": "return [b for b in buckets if sum(len(contigs[i].seq) for i in b) >= 300_000]"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            486,
+            486
+          ],
+          "snippet": "bucket_models = [(b, train_model(contigs, candidates, b)) for b in gc_buckets(contigs)]"
+        }
+      ]
+    },
+    {
+      "id": "choose_model",
+      "title": "Choose a model per contig",
+      "detail": "Use the contig's retained GC-group model; fall back to the global model when no group model exists.",
+      "methods": [
+        "model_training/model_choice/gc_content_selection"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            319,
+            326
+          ],
+          "snippet": "model_by_contig[ci] = bucket_model"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            325,
+            326
+          ],
+          "snippet": "use_model = model_by_contig.get(cand.contig, model)"
+        }
+      ]
+    },
+    {
+      "id": "coding",
+      "title": "Measure coding potential",
+      "detail": "Average phase-specific six-mer log odds, excluding the stop and ambiguous words; use −0.5 if no words remain.",
+      "methods": [
+        "coding_model/word_statistics/in_frame_word_log_odds"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            283,
+            289
+          ],
+          "snippet": "logs[phase][word] = math.log(coding_prob / bg_prob)"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            54,
+            67
+          ],
+          "snippet": "end = stop_exclusive - 3"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            60,
+            67
+          ],
+          "snippet": "total += self.scores[(pos - start) % 3].get(word, self.default)"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            65,
+            67
+          ],
+          "snippet": "return total / seen"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            326,
+            326
+          ],
+          "snippet": "cand.coding_score = use_model.score(seq, cand.o_start, cand.o_stop)"
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "title": "Combine candidate scores",
+      "detail": "For length L in nt, add 0.055×start and 0.045×ln(max(1,L/120)); penalise L<150 and 5′ partials (0.18).",
+      "methods": [
+        "coding_model/orf_length_statistics/orf_length_distribution"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            327,
+            336
+          ],
+          "snippet": "length_bonus = 0.045 * math.log(max(1.0, cand.length / 120.0))"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            328,
+            336
+          ],
+          "snippet": "short_penalty = max(0.0, (150 - cand.length) / 90.0) * 0.13"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            329,
+            336
+          ],
+          "snippet": "edge_penalty = 0.18 if cand.partial5 else 0.0"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            330,
+            336
+          ],
+          "snippet": "+ 0.055 * cand.start_score"
+        }
+      ]
+    },
+    {
+      "id": "interval",
+      "title": "Select by interval scheduling",
+      "detail": "Per contig, maximise Σ length×(score+0.37) by dynamic programming; prior end≤start+75; write GFF3.",
+      "methods": [
+        "gene_selection/global_optimisation/orf_chain_dynamic_programming"
+      ],
+      "condition": "If input <15 kb",
+      "drops": "Scores <−0.32 or unchosen ORFs",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            352,
+            353
+          ],
+          "snippet": "return select_by_interval(candidates, contigs, -0.32, 75)"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            397,
+            403
+          ],
+          "snippet": "if cand.score >= min_score:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            408,
+            424
+          ],
+          "snippet": "j = bisect.bisect_right(rights, cand.left + max_overlap, 0, i) - 1"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            411,
+            424
+          ],
+          "snippet": "weight = cand.length * (cand.score - min_score + 0.05)"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            411,
+            424
+          ],
+          "snippet": "if dp[j + 1] + weight > dp[i]:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            466,
+            475
+          ],
+          "snippet": "f\"{name}\\t{SOURCE}\\tCDS\\t{cand.left}\\t{cand.right}\\t\""
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            488,
+            490
+          ],
+          "snippet": "write_gff(output, contigs, calls, code_name)"
+        }
+      ]
+    },
+    {
+      "id": "greedy",
+      "title": "Select genes greedily",
+      "detail": "Rank scores; use coverage cutoffs; cap overlap at max(75 nt,38 %) or max(42 nt,30 %) from 220 kb; emit GFF3.",
+      "methods": [
+        "gene_selection/local_selection/greedy_overlap_resolution"
+      ],
+      "condition": "If input ≥15 kb",
+      "drops": "Low scores or excess overlaps",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            352,
+            359
+          ],
+          "snippet": "elif total < 220_000:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            365,
+            385
+          ],
+          "snippet": "target = 0.935 if total < 220_000 else 0.905"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            366,
+            378
+          ],
+          "snippet": "for cand in sorted(candidates, key=lambda c: c.score, reverse=True):"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            367,
+            368
+          ],
+          "snippet": "if cand.score < min_score and covered / max(1, total) > 0.78:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            369,
+            375
+          ],
+          "snippet": "if already > max(max_overlap, int(max_overlap_frac * cand.length)):"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            377,
+            378
+          ],
+          "snippet": "if cand.score < min_score - 0.08:"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            384,
+            385
+          ],
+          "snippet": "min_score = max(min_score, cand.score - 0.03)"
+        },
+        {
+          "file": "codonbreeze.py",
+          "lines": [
+            488,
+            490
+          ],
+          "snippet": "write_gff(output, contigs, calls, code_name)"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "stops"
+    ],
+    [
+      "scan"
+    ],
+    [
+      "starts"
+    ],
+    [
+      "partial"
+    ],
+    [
+      "seeds"
+    ],
+    [
+      "global_model"
+    ],
+    [
+      "gc_models"
+    ],
+    [
+      "choose_model"
+    ],
+    [
+      "coding"
+    ],
+    [
+      "score"
+    ],
+    [
+      "interval"
+    ],
+    [
+      "greedy"
+    ]
+  ],
+  "loops": [],
+  "bypass": []
+}

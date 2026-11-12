@@ -1,0 +1,26 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 12,
+  "flow_stage_titles": [
+    "Infer stop codons",
+    "Scan six reading frames",
+    "Choose each complete start",
+    "Add partial edge candidates",
+    "Select long training ORFs",
+    "Fit the global coding model",
+    "Fit models within GC groups",
+    "Choose a model per contig",
+    "Measure coding potential",
+    "Combine candidate scores",
+    "Select by interval scheduling",
+    "Select genes greedily"
+  ],
+  "tool": "CodonBreeze",
+  "category": "genecalling",
+  "ontology_task": "genecalling",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 33,
+  "tool_method_count": 10,
+  "ontology_outside_count": 2,
+  "ontology_alt": "CodonBreeze ranks 17 of 20 in genecalling (Combined 57.8, SOTA baseline 83.4). It uses 10 ontology methods; 2 are outside the reference library (2 published in field)."
+}
